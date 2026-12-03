@@ -259,8 +259,21 @@ function ensureMoveTomorrowButton(card){
                 String(nextDate.getDate()).padStart(2,'0')
               ].join('-');
 
-        const todayData = await loadDay(date);
-        const tomorrowData = await loadDay(nextDate);
+        /* V49: prima salva il testo che stai scrivendo in questo giorno. */
+        const active = document.activeElement;
+        if(active && card.contains(active) && active.matches?.('textarea, input')){
+          active.blur();
+          await new Promise(resolve => setTimeout(resolve,250));
+        }
+
+        /* V49: lavora su copie e scrive i due giorni nello stesso istante.
+           Prima le due scritture erano una dopo l'altra: se nel frattempo arrivava
+           un aggiornamento da Firebase (es. tornando sull'app), il giorno di arrivo
+           veniva salvato senza le attivita spostate e queste andavano perse. */
+        await loadDay(date);
+        await loadDay(nextDate);
+        const todayData = cloneUndoValue(dataCache[key]);
+        const tomorrowData = cloneUndoValue(dataCache[nextKey]);
 
         const tasks = Array.isArray(todayData.tasks) ? todayData.tasks : [];
         const unfinished = tasks.filter(task => !task.done);
@@ -289,10 +302,11 @@ function ensureMoveTomorrowButton(card){
           });
         }
 
-        todayData.tasks = tasks.filter(task => task.done);
+        const movedIds = new Set(unfinished.map(task => String(task.id)));
+        todayData.tasks = tasks.filter(task => !movedIds.has(String(task.id)));
 
         const destinationTasks = Array.isArray(tomorrowData.tasks)
-          ? tomorrowData.tasks
+          ? tomorrowData.tasks.filter(task => !movedIds.has(String(task.id)))
           : [];
 
         tomorrowData.tasks = [
@@ -304,20 +318,36 @@ function ensureMoveTomorrowButton(card){
           }))
         ];
 
-        await saveDay(date);
-        await saveDay(nextDate);
+        /* Le due scritture partono insieme: ognuna prende subito il proprio giorno. */
+        dataCache[key] = todayData;
+        const saveFrom = saveDay(date);
+        dataCache[nextKey] = tomorrowData;
+        const saveTo = saveDay(nextDate);
+        await Promise.all([saveFrom, saveTo]);
+
+        /* Controllo finale: se il giorno di arrivo non ha tutto, lo riscrive. */
+        const check = dataCache[nextKey];
+        const missing = unfinished.filter(task =>
+          !(check?.tasks || []).some(item => String(item.id) === String(task.id))
+        );
+        if(missing.length){
+          const fixed = cloneUndoValue(check || tomorrowData);
+          fixed.tasks = [...(fixed.tasks || []), ...missing.map(task => ({...task, done:false, completedAt:''}))];
+          dataCache[nextKey] = fixed;
+          await saveDay(nextDate);
+        }
 
         /* Aggiorna il giorno corrente. */
         const currentList = card.querySelector(`[data-list="${key}"]`);
         if(currentList && typeof renderTodos === 'function'){
-          renderTodos(currentList,todayData);
+          renderTodos(currentList,dataCache[key] || todayData);
         }
 
         /* Se domani è visibile nella settimana corrente, aggiornalo subito. */
         const nextCard = document.querySelector(`.day[data-key="${nextKey}"]`);
         const nextList = nextCard?.querySelector(`[data-list="${nextKey}"]`);
         if(nextList && typeof renderTodos === 'function'){
-          renderTodos(nextList,tomorrowData);
+          renderTodos(nextList,dataCache[nextKey] || tomorrowData);
         }
 
         if(typeof renderUpcomingPanels === 'function'){

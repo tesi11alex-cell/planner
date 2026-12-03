@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'planner-offline-';
-const CACHE_NAME = 'planner-offline-v48';
+const CACHE_NAME = 'planner-offline-v49';
 
 const APP_SHELL = [
   './',

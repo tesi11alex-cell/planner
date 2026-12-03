@@ -1,0 +1,26 @@
+PLANNER V49 - CORREZIONE "A DOMANI"
+
+Carica nella ROOT del repository GitHub questi file e sostituisci quelli esistenti:
+- planner-v42.js
+- index.html
+- service-worker.js
+File nuovo:
+- LEGGIMI-V49.txt
+
+Non eliminare nessun altro file.
+
+PROBLEMA
+"A domani" toglieva le cose da fare dal giorno di partenza ma spesso non le salvava
+nel giorno di arrivo: se in quel momento arrivava un aggiornamento da Firebase
+(per esempio tornando sul Planner da un'altra app) le attivita andavano perse.
+
+CORREZIONE
+1. I due giorni vengono salvati nello stesso istante, senza piu attese in mezzo.
+2. Controllo finale: se al giorno di arrivo manca qualcosa, viene riscritto.
+3. Se stavi scrivendo nel giorno, il testo viene salvato prima dello spostamento.
+4. Ctrl+Z ripristina entrambi i giorni, come prima.
+
+Tutto il resto (V48 compresa) resta com'era.
+
+DOPO IL CARICAMENTO
+Attendi qualche minuto, poi su PC, iPhone e iPad apri il Planner, chiudilo del tutto e riaprilo.
